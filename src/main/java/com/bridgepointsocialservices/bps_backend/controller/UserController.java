@@ -5,6 +5,7 @@ import com.bridgepointsocialservices.bps_backend.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,8 +19,8 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping("/{userId}")
-    public ResponseEntity<UserDto> getUserById(@PathVariable UUID userId) {
-        return ResponseEntity.ok(userService.getUserById(userId));
+    public ResponseEntity<UserDto> getUserById(@PathVariable UUID userId, Authentication authentication) {
+        return ResponseEntity.ok(userService.getUserById(userId, authentication));
     }
 
     @GetMapping
@@ -41,8 +42,16 @@ public class UserController {
     @PutMapping("/{userId}")
     public ResponseEntity<UserDto> updateUserProfile(
             @PathVariable UUID userId,
-            @RequestBody UserDto userDto
+            @RequestBody UserDto userDto,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(userService.updateUserProfile(userId, userDto));
+        return ResponseEntity.ok(userService.updateUserProfile(userId, userDto, authentication));
+    }
+
+    @DeleteMapping("/{userId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteUser(@PathVariable UUID userId) {
+        userService.deleteUser(userId);
+        return ResponseEntity.noContent().build();
     }
 }
