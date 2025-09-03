@@ -14,6 +14,7 @@ import java.util.UUID;
 public class ActivityDto {
     private UUID id;
     private String name;
+    private String type;
     private String description;
     private Boolean active;
     private Integer hoursRequired;

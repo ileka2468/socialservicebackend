@@ -24,6 +24,9 @@ public class Activity {
     @Column(nullable = false)
     private String name;
     
+    @Column(name = "type")
+    private String type;
+    
     private String description;
     
     @Column(name = "created_at")

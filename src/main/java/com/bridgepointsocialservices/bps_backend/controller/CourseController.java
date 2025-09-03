@@ -6,11 +6,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -79,5 +83,16 @@ public class CourseController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CourseDto> archiveCourse(@PathVariable UUID id) {
         return ResponseEntity.ok(courseService.archiveCourse(id));
+    }
+
+    @PostMapping("/{id}/enroll")
+    public ResponseEntity<Void> enrollInCourse(@PathVariable UUID id, Authentication authentication) {
+        courseService.enrollInCourse(id, authentication);
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{id}/stats")
+    public ResponseEntity<Map<String, Object>> getCourseStats(@PathVariable UUID id) {
+        return ResponseEntity.ok(courseService.getCourseStats(id));
     }
 }

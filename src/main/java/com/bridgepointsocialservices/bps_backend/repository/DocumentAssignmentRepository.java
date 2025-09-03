@@ -30,5 +30,9 @@ public interface DocumentAssignmentRepository extends JpaRepository<DocumentAssi
            "WHERE a.isActive = true AND a.assignedAt < :expirationDate")
     int releaseExpiredAssignments(@Param("expirationDate") LocalDateTime expirationDate);
     
+    @Modifying
+    @Query("UPDATE DocumentAssignment a SET a.isActive = false WHERE a.document.id = :documentId")
+    void deactivateAssignmentsByDocumentId(@Param("documentId") UUID documentId);
+    
     boolean existsByDocumentAndIsActiveTrue(HistoricalDocument document);
 }

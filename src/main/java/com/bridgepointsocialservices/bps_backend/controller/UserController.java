@@ -48,6 +48,11 @@ public class UserController {
         return ResponseEntity.ok(userService.updateUserProfile(userId, userDto, authentication));
     }
 
+    @GetMapping("/me/admin-status")
+    public ResponseEntity<Boolean> isAdmin(Authentication authentication) {
+        return ResponseEntity.ok(userService.isUserAdmin(authentication));
+    }
+
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID userId) {

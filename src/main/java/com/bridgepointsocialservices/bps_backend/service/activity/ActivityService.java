@@ -11,6 +11,7 @@ import com.bridgepointsocialservices.bps_backend.repository.ActivitySessionRepos
 import com.bridgepointsocialservices.bps_backend.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,12 @@ public class ActivityService {
     public ActivityDto getActivity(UUID activityId) {
         Activity activity = activityRepository.findById(activityId)
                 .orElseThrow(() -> new ResourceNotFoundException("Activity not found"));
+        return mapToActivityDto(activity);
+    }
+
+    public ActivityDto getActivityByType(String type) {
+        Activity activity = activityRepository.findByType(type)
+                .orElseThrow(() -> new ResourceNotFoundException("Activity not found for type: " + type));
         return mapToActivityDto(activity);
     }
 
@@ -134,10 +141,29 @@ public class ActivityService {
         return totalHours != null ? totalHours : 0.0;
     }
     
+    @Transactional
+    public ActivitySessionDto createSession(UUID activityId, String status, Authentication authentication) {
+        Activity activity = activityRepository.findById(activityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Activity not found"));
+        
+        String email = authentication.getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        
+        ActivitySession session = ActivitySession.builder()
+                .activity(activity)
+                .user(user)
+                .build();
+        
+        ActivitySession savedSession = sessionRepository.save(session);
+        return mapToSessionDto(savedSession);
+    }
+
     private ActivityDto mapToActivityDto(Activity activity) {
         return ActivityDto.builder()
                 .id(activity.getId())
                 .name(activity.getName())
+                .type(activity.getType())
                 .description(activity.getDescription())
                 .active(activity.getActive())
                 .hoursRequired(activity.getHoursRequired())

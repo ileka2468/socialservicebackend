@@ -3,14 +3,12 @@ services:
     image: postgres:14
     restart: always
     environment:
-      # Credentials & initial database — adjust as needed
       POSTGRES_USER: bpsdev
       POSTGRES_PASSWORD: admin123
       POSTGRES_DB: bps_db
     ports:
       - "5432:5432"
     volumes:
-      # Named volume ensures data persists across container restarts/recreations
       - db-data:/var/lib/postgresql/data
 
 volumes:

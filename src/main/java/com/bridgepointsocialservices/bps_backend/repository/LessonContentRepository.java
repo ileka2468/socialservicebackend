@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -17,4 +18,8 @@ public interface LessonContentRepository extends JpaRepository<LessonContent, UU
     
     @Query("SELECT lc.id FROM LessonContent lc JOIN lc.lesson l JOIN l.chapter c WHERE c.course.id = :courseId")
     List<UUID> findAllContentIdsByCourseId(UUID courseId);
+    
+    List<LessonContent> findByLessonIdOrderByPosition(UUID lessonId);
+    
+    Optional<LessonContent> findByLessonIdAndPosition(UUID lessonId, Integer position);
 }

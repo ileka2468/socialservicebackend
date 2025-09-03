@@ -19,7 +19,7 @@ import java.util.UUID;
 public class TranscriptionTask {
     
     public enum Status {
-        PENDING, COMPLETE, APPROVED, REJECTED
+        PENDING, IN_PROGRESS, COMPLETE, APPROVED, REJECTED
     }
     
     @Id
@@ -50,6 +50,18 @@ public class TranscriptionTask {
     
     @Column(name = "completion_percentage")
     private Integer completionPercentage;
+    
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
+
+    @Column(name = "submitted_at") 
+    private LocalDateTime submittedAt;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
+
+    @Column(name = "quality_score")
+    private Integer qualityScore; // 0-100 score from admin review
     
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "reviewer_id")

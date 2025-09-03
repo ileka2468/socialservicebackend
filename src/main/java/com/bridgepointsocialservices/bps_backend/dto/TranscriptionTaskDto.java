@@ -29,6 +29,10 @@ public class TranscriptionTaskDto {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime approvedAt;
+    private LocalDateTime startedAt;
+    private LocalDateTime submittedAt;
+    private LocalDateTime reviewedAt;
+    private Integer qualityScore;
 }
 
 @Data

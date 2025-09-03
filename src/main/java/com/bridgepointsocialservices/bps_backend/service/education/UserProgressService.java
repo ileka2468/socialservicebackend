@@ -210,4 +210,80 @@ public class UserProgressService {
             lessonDto.setCompleted(lessonCompleted);
         }
     }
+
+    @Transactional
+    public void updateUserProgress(UUID contentId, UUID userId, boolean completed) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        
+        LessonContent content = lessonContentRepository.findById(contentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Content not found"));
+        
+        if (completed) {
+            markContentAsCompleted(userId, contentId);
+        } else {
+            // Remove completion if exists
+            Optional<UserProgress> progress = userProgressRepository
+                    .findByUserIdAndContentId(userId, contentId);
+            progress.ifPresent(userProgressRepository::delete);
+        }
+    }
+
+    public boolean isContentCompleted(UUID contentId, UUID userId) {
+        return userProgressRepository.isContentCompletedByUser(userId, contentId);
+    }
+
+    public boolean hasCompletedPrerequisites(UUID contentId, UUID userId) {
+        // Get the content item with its lesson and sequence information
+        LessonContent content = lessonContentRepository.findById(contentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Content not found"));
+        
+        // If this is the first content item (position 1), no prerequisites
+        if (content.getPosition() == 1) {
+            return true;
+        }
+        
+        // Check if previous content in lesson is completed (position - 1)
+        int previousPosition = content.getPosition() - 1;
+        Optional<LessonContent> previousContent = lessonContentRepository
+                .findByLessonIdAndPosition(content.getLesson().getId(), previousPosition);
+        
+        if (previousContent.isEmpty()) {
+            return true; // No previous content found, allow access
+        }
+        
+        // Check if user has completed the previous content
+        Optional<UserProgress> progress = userProgressRepository
+                .findByUserIdAndContentId(userId, previousContent.get().getId());
+        
+        return progress.isPresent() && progress.get().getCompletedAt() != null;
+    }
+
+    private boolean isLessonCompleted(UUID lessonId, UUID userId) {
+        List<LessonContent> contents = lessonContentRepository.findByLessonIdOrderByPositionAsc(lessonId);
+        return contents.stream()
+                .allMatch(content -> isContentCompleted(content.getId(), userId));
+    }
+
+    private boolean isChapterCompleted(UUID chapterId, UUID userId) {
+        List<Lesson> lessons = lessonRepository.findByChapterIdOrderByPositionAsc(chapterId);
+        return lessons.stream()
+                .allMatch(lesson -> isLessonCompleted(lesson.getId(), userId));
+    }
+
+    public String generateCertificate(UUID courseId, UUID userId) {
+        // Verify user has completed the course
+        CourseProgressDto progress = getCourseProgress(courseId, userId);
+        
+        if (progress.getPercentageCompleted() < 100) {
+            throw new IllegalStateException("Cannot generate certificate: Course not completed");
+        }
+        
+        // Generate a simple certificate ID - in practice this would create a proper certificate
+        String certificateId = "CERT-" + courseId.toString().substring(0, 8) + "-" + 
+                              userId.toString().substring(0, 8) + "-" + 
+                              System.currentTimeMillis();
+        
+        return certificateId;
+    }
 }

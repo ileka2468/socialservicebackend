@@ -5,9 +5,11 @@ import com.bridgepointsocialservices.bps_backend.dto.activity.ActivitySessionDto
 import com.bridgepointsocialservices.bps_backend.service.activity.ActivityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -22,9 +24,28 @@ public class ActivityController {
         return ResponseEntity.ok(activityService.getAllActivities());
     }
 
+    // New endpoint: Get activities by type (for frontend flow)
+    @GetMapping("/type/{type}")
+    public ResponseEntity<ActivityDto> getActivityByType(@PathVariable String type) {
+        return ResponseEntity.ok(activityService.getActivityByType(type));
+    }
+
     @GetMapping("/{activityId}")
     public ResponseEntity<ActivityDto> getActivity(@PathVariable UUID activityId) {
         return ResponseEntity.ok(activityService.getActivity(activityId));
+    }
+
+    // New endpoint: Create activity session (for frontend flow)
+    @PostMapping("/sessions")
+    public ResponseEntity<ActivitySessionDto> createSession(
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+        
+        UUID activityId = UUID.fromString((String) request.get("activity_id"));
+        String status = (String) request.get("status");
+        
+        ActivitySessionDto session = activityService.createSession(activityId, status, authentication);
+        return ResponseEntity.ok(session);
     }
 
     @PostMapping("/sessions/start")

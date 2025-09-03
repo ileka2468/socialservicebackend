@@ -12,6 +12,8 @@ import com.bridgepointsocialservices.bps_backend.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,7 +28,9 @@ public class DocumentService {
 
     private final HistoricalDocumentRepository documentRepository;
     private final DocumentAssignmentRepository assignmentRepository;
-    private final UserRepository userRepository;    public List<DocumentDto> listAvailableDocuments(Integer difficultyLevel, String sourceType, List<String> tags) {
+    private final UserRepository userRepository;
+
+    public List<DocumentDto> listAvailableDocuments(Integer difficultyLevel, String sourceType, List<String> tags) {
         boolean tagsIsNull = tags == null || tags.isEmpty();
         List<HistoricalDocument> documents = documentRepository.findAvailableDocuments(difficultyLevel, sourceType, tags, tagsIsNull);
         return documents.stream()
@@ -109,14 +113,131 @@ public class DocumentService {
                 .collect(Collectors.toList());
     }
     
-    public void updateDocumentCompletion(UUID documentId, Integer completionPercentage) {
-        HistoricalDocument document = documentRepository.findById(documentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
-                
-        document.setCompletionPercentage(completionPercentage);
-        documentRepository.save(document);
+    public List<DocumentDto> getAllDocuments() {
+        List<HistoricalDocument> documents = documentRepository.findAll();
+        return documents.stream()
+                .map(this::mapToDocumentDto)
+                .collect(Collectors.toList());
     }
-    
+
+    public DocumentDto getDocumentById(UUID id) {
+        HistoricalDocument document = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
+        return mapToDocumentDto(document);
+    }
+
+    @Transactional
+    public DocumentDto createDocument(DocumentDto documentDto) {
+        HistoricalDocument document = HistoricalDocument.builder()
+                .title(documentDto.getTitle())
+                .content(documentDto.getContent())
+                .fileType(documentDto.getFileType())
+                .fileUrl(documentDto.getFileUrl())
+                .difficultyLevel(documentDto.getDifficultyLevel())
+                .completionPercentage(0) // New documents start at 0%
+                .sourceType(documentDto.getSourceType())
+                .tags(documentDto.getTags())
+                .priority(documentDto.getPriority() != null ? documentDto.getPriority() : 1)
+                .build();
+
+        HistoricalDocument savedDocument = documentRepository.save(document);
+        return mapToDocumentDto(savedDocument);
+    }
+
+    @Transactional
+    public DocumentDto updateDocument(UUID id, DocumentDto documentDto) {
+        HistoricalDocument document = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
+
+        document.setTitle(documentDto.getTitle());
+        document.setContent(documentDto.getContent());
+        document.setFileType(documentDto.getFileType());
+        document.setFileUrl(documentDto.getFileUrl());
+        document.setDifficultyLevel(documentDto.getDifficultyLevel());
+        document.setSourceType(documentDto.getSourceType());
+        document.setTags(documentDto.getTags());
+        if (documentDto.getPriority() != null) {
+            document.setPriority(documentDto.getPriority());
+        }
+
+        HistoricalDocument updatedDocument = documentRepository.save(document);
+        return mapToDocumentDto(updatedDocument);
+    }
+
+    @Transactional
+    public void deleteDocument(UUID id) {
+        HistoricalDocument document = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
+
+        // First deactivate any active assignments
+        assignmentRepository.deactivateAssignmentsByDocumentId(id);
+        
+        // Then delete the document
+        documentRepository.delete(document);
+    }
+
+    @Transactional
+    public DocumentAssignmentDto assignDocumentToUser(UUID documentId, UUID userId) {
+        UUID assignmentId = assignDocument(documentId, userId);
+        DocumentAssignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
+        return mapToAssignmentDto(assignment);
+    }
+
+    public DocumentDto getNextAvailableDocumentForUser(Authentication authentication) {
+        String email = authentication.getName();
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new AccessDeniedException("User not found"));
+        return getNextAvailableDocument(user.getId());
+    }
+
+    /**
+     * Updates document completion percentage (Admin only).
+     * 
+     * Workflow:
+     * 1. User completes transcription and submits work
+     * 2. Submission goes to admin dashboard for review
+     * 3. Admin reviews and assigns completion percentage (0-100%)
+     * 4. If < 100%, document remains available for further transcription
+     * 5. If = 100%, document is no longer available for assignment
+     * 
+     * @param id Document ID
+     * @param percentage Completion percentage (0-100)
+     * @param authentication Admin authentication
+     * @return Updated document
+     */
+    @Transactional
+    public DocumentDto updateDocumentCompletion(UUID id, Integer percentage, Authentication authentication) {
+        HistoricalDocument document = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Document not found"));
+
+        // Only admins can update completion percentage
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+
+        if (!isAdmin) {
+            throw new AccessDeniedException("Only administrators can update document completion percentage");
+        }
+
+        // Validate percentage range
+        if (percentage < 0 || percentage > 100) {
+            throw new IllegalArgumentException("Completion percentage must be between 0 and 100");
+        }
+
+        document.setCompletionPercentage(percentage);
+        
+        // If document reaches 100% completion, it should no longer be available for assignment
+        // If it's less than 100%, it remains available for further transcription work
+        
+        HistoricalDocument updatedDocument = documentRepository.save(document);
+        return mapToDocumentDto(updatedDocument);
+    }
+
+    // Legacy method for backward compatibility
+    public void updateDocumentCompletionLegacy(UUID documentId, Integer completionPercentage, Authentication authentication) {
+        updateDocumentCompletion(documentId, completionPercentage, authentication);
+    }
+
     private DocumentDto mapToDocumentDto(HistoricalDocument document) {
         return DocumentDto.builder()
                 .id(document.getId())

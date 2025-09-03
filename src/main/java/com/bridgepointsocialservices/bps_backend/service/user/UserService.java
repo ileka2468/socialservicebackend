@@ -101,6 +101,11 @@ public class UserService {
         return mapToUserDto(updatedUser);
     }
     
+    public boolean isUserAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+    
     private UserDto mapToUserDto(User user) {
         return UserDto.builder()
                 .id(user.getId())
